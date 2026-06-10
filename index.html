@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Autonomous Pluggable Chatbot Agent — Presentation & Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #030712;
+    --surface: rgba(255,255,255,0.03);
+    --border: rgba(255,255,255,0.07);
+    --accent: #2563eb;
+    --accent2: #06b6d4;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+
+  html, body { width: 100%; height: 100%; background: var(--bg); font-family: 'Inter', sans-serif; color: var(--text); overflow: hidden; }
+
+  /* ─── DECK ─── */
+  .deck { width: 100%; height: 100vh; position: relative; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 60px 100px;
+    opacity: 0; transform: translateX(80px);
+    transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+    pointer-events: none;
+  }
+  .slide.active  { opacity: 1; transform: translateX(0); pointer-events: all; }
+  .slide.exit    { opacity: 0; transform: translateX(-80px); }
+
+  /* ─── BACKGROUND blobs ─── */
+  .blob { position: absolute; border-radius: 50%; filter: blur(140px); pointer-events: none; animation: drift 15s ease-in-out infinite alternate; }
+  .b1 { width: 600px; height: 600px; background: rgba(37,99,235,.12); top: -200px; left: -100px; }
+  .b2 { width: 500px; height: 500px; background: rgba(6,182,212,.08); bottom: -100px; right: -50px; animation-delay: -5s; }
+  .b3 { width: 400px; height: 400px; background: rgba(16,185,129,.06); top: 35%; left: 40%; animation-delay: -10s; }
+  @keyframes drift { to { transform: translate(30px,20px) scale(1.05); } }
+
+  .grid-bg {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.01) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.01) 1px, transparent 1px);
+    background-size: 50px 50px; pointer-events: none;
+  }
+
+  /* ─── GLASS ─── */
+  .glass { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); border-radius: 20px; backdrop-filter: blur(20px); }
+
+  /* ─── TYPE ─── */
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 3.5px; text-transform: uppercase; color: var(--accent2); margin-bottom: 12px; }
+  .hero-title {
+    font-size: clamp(40px,5.5vw,76px); font-weight: 900; line-height: 1.05;
+    background: linear-gradient(135deg,#fff 0%,#60a5fa 50%,#22d3ee 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 24px;
+  }
+  .slide-title {
+    font-size: clamp(28px,3.2vw,44px); font-weight: 800; line-height: 1.15;
+    background: linear-gradient(135deg,#fff 0%,#93c5fd 80%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 6px;
+  }
+  .glow-line { width: 60px; height: 3px; border-radius: 2px; background: linear-gradient(90deg,var(--accent),var(--accent2)); margin-bottom: 24px; }
+  .body-text { font-size: clamp(14px,1.2vw,16px); color: #9ca3af; line-height: 1.7; }
+  .big-body  { font-size: clamp(16px,1.5vw,19px); color: #e5e7eb; line-height: 1.6; }
+  em { color: #93c5fd; font-style: normal; font-weight: 600; }
+
+  /* ─── BADGE ─── */
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 100px; }
+  .bp { background: rgba(37,99,235,.15); border: 1px solid rgba(37,99,235,.3); color: #93c5fd; }
+  .bc { background: rgba(6,182,212,.15);  border: 1px solid rgba(6,182,212,.3);  color: #67e8f9; }
+  .bg { background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.3); color: #6ee7b7; }
+  .ba { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.3); color: #fcd34d; }
+  .br { background: rgba(239,68,68,.15);  border: 1px solid rgba(239,68,68,.3);  color: #fca5a5; }
+
+  /* ─── ICON CIRCLE ─── */
+  .ic { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .ic-p { background: rgba(37,99,235,.15); border: 1px solid rgba(37,99,235,.3); }
+  .ic-c { background: rgba(6,182,212,.15);  border: 1px solid rgba(6,182,212,.3); }
+  .ic-g { background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.3); }
+  .ic-a { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.3); }
+  .ic-r { background: rgba(239,68,68,.15);  border: 1px solid rgba(239,68,68,.3); }
+
+  /* ─── NAV ─── */
+  .nav-dots { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 100; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.2); cursor: pointer; transition: all .3s; }
+  .dot.active { background: var(--accent); width: 24px; border-radius: 4px; }
+  .arrow-btn {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    background: rgba(255,255,255,.03); border: 1px solid var(--border);
+    color: white; font-size: 20px; width: 44px; height: 44px;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all .2s; z-index: 100; backdrop-filter: blur(10px);
+  }
+  .arrow-btn:hover { background: rgba(37,99,235,.2); border-color: rgba(37,99,235,.4); }
+  .arrow-prev { left: 20px; }
+  .arrow-next { right: 20px; }
+  .counter { position: fixed; top: 24px; right: 30px; font-size: 12px; color: var(--muted); z-index: 100; font-family: 'JetBrains Mono', monospace; }
+  .progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg,var(--accent),var(--accent2)); z-index: 200; transition: width .4s ease; }
+  .logo-mark { position: fixed; top: 22px; left: 28px; display: flex; align-items: center; gap: 10px; z-index: 100; }
+  .logo-icon { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg,var(--accent),var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-size: 14px; font-weight: 700; color: white; letter-spacing: 0.5px; }
+
+  /* ─── LAYOUT HELPERS ─── */
+  .row   { display: flex; gap: 16px; width: 100%; }
+  .col2  { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
+  .col3  { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; width: 100%; }
+  .card  { padding: 20px; border-radius: 16px; }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ─── SLIDE 1 ─── */
+  #s1 { text-align: center; gap: 12px; }
+  .hero-sub { font-size: clamp(14px,1.3vw,17px); color: #9ca3af; max-width: 620px; line-height: 1.6; margin-bottom: 20px; }
+  .hero-stats { display: flex; gap: 40px; }
+  .stat-num { font-size: 32px; font-weight: 900; background: linear-gradient(135deg,#3b82f6,#06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .stat-lbl { font-size: 10px; color: var(--muted); letter-spacing: 1.2px; text-transform: uppercase; margin-top: 3px; }
+
+  /* ─── CODE SPECIFIC ─── */
+  code { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(37,99,235,.1); border: 1px solid rgba(37,99,235,.2); border-radius: 5px; padding: 2px 6px; color: #93c5fd; }
+  .cmd-block { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.06); border-radius: 8px; padding: 8px 12px; color: #a5f3fc; width: 100%; }
+  .cmd-block .kw  { color: #60a5fa; }
+  .cmd-block .fl  { color: #34d399; }
+  .cmd-block .vl  { color: #fbbf24; }
+  
+  .flow-step { display: flex; align-items: flex-start; gap: 16px; padding: 14px; border-radius: 12px; }
+  .step-num { font-size: 11px; font-weight: 800; font-family: 'JetBrains Mono', monospace; width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .flow-step h4 { font-size: 14px; font-weight: 700; margin-bottom: 2px; color: white; }
+  .flow-step p  { font-size: 12.5px; color: #9ca3af; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+<div class="logo-mark"><div class="logo-icon">🤖</div><span class="logo-text">CHATBOT AGENT ARCHITECTURE</span></div>
+<div class="counter" id="counter">1 / 8</div>
+
+<div class="deck" id="deck">
+
+  <!-- Slide 1 — Introduction & System Overview -->
+  <div class="slide active" id="s1">
+    <div class="b1 blob"></div><div class="b2 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div class="eyebrow">Multimodal Application Integration</div>
+    <div class="hero-title">Autonomous Pluggable Chatbot Agent</div>
+    <p class="hero-sub">
+      A portable, multi-tenant chatbot agent designed to automatically ingest system knowledge, parse schemas, handle secure authentication, enforce hierarchical roles, and run API calls autonomously with a semantic response cache.
+    </p>
+
+    <div class="badge-row" style="justify-content:center;margin-bottom:28px">
+      <span class="badge bp">🔌 3 Ingestion Modalities</span>
+      <span class="badge bc">🔑 Auto-Login & JWT Decodes</span>
+      <span class="badge bg">⚡ Semantic Cache (>=0.92)</span>
+      <span class="badge ba">🛡 Cascading RBAC Guards</span>
+      <span class="badge br">🔄 Deep Thinking GET Loops</span>
+    </div>
+
+    <div class="hero-stats">
+      <div style="text-align:center"><div class="stat-num">3</div><div class="stat-lbl">Ingestion Modes</div></div>
+      <div style="text-align:center"><div class="stat-num">FLAT</div><div class="stat-lbl">Milvus Index Type</div></div>
+      <div style="text-align:center"><div class="stat-num">0.92</div><div class="stat-lbl">Cache Threshold</div></div>
+      <div style="text-align:center"><div class="stat-num">15m</div><div class="stat-lbl">Default Cache TTL</div></div>
+    </div>
+  </div>
+
+  <!-- Slide 2 — Three Ingestion Modalities -->
+  <div class="slide" id="s2">
+    <div class="b1 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Ingestion Engine</div>
+      <div class="slide-title">Three Core Data Feed Modalities</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card glass">
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:white">❶ Database SQL Mirroring</h4>
+          <p class="body-text" style="font-size:12.5px">
+            Connects to source databases, automatically discovers schemas, table indices, tenant columns, and user roles. Mirrors schemas into a local Postgres schema named <code>mirrored</code> to run read-only SQL queries safely.
+          </p>
+        </div>
+        <div class="card glass">
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:white">❷ Swagger / OpenAPI JSON Parser</h4>
+          <p class="body-text" style="font-size:12.5px">
+            Parses Swagger documentation URLs or local files, recursively resolving nested <code>$ref</code> parameters to capture complete API endpoints, roles, query filters, and POST body layouts.
+          </p>
+        </div>
+        <div class="card glass">
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:6px;color:white">❸ Codebase Directory Scanner</h4>
+          <p class="body-text" style="font-size:12.5px">
+            Recursively scans NodeJS/NestJS source codes, identifying controllers, routes (e.g. <code>@Get</code>, <code>@Post</code>), decorators (e.g. <code>@Roles</code>, <code>@UseGuards</code>), and parameters to extract routing configurations.
+          </p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card glass">
+          <h4 style="font-size:14px;font-weight:700;margin-bottom:8px;color:var(--accent2)">Milvus Knowledge Base Syncer</h4>
+          <p class="body-text" style="font-size:13px;margin-bottom:8px">
+            Discovered APIs are embedded using <code>gemini-embedding-001</code> and synchronized into the Milvus collection <code>kb_endpoints</code>:
+          </p>
+          <div style="font-size:13px;line-height:1.6;color:#d1d5db">
+            • Maps methods, schemas, security headers, and roles<br>
+            • Groups API configurations by target application parameters<br>
+            • Indexes summaries with FLAT indexes to drive precise matches
+          </div>
+        </div>
+        <div class="cmd-block">
+          <span class="kw">python</span> cli.py init<br>
+          <span class="vl">Selection › 2 (Swagger)</span><br>
+          <span class="vl">URL › https://pos-be-stag.vedastudios.com.np/api-docs-json</span><br>
+          <span class="fl">✓ Mapped 531 endpoints and synced vectors to Milvus!</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 3 — Auto-Login & Secure Handshake -->
+  <div class="slide" id="s3">
+    <div class="b2 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Adaptive Auth</div>
+      <div class="slide-title">Secure Credentials Handshake & Auto-Login</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="ic ic-p">🔐</div>
+          <h3 style="font-size:15px;font-weight:700">Dynamic Login Discovery</h3>
+        </div>
+        <p class="body-text" style="font-size:13px">
+          Scans ingested Swagger paths for POST methods matching login/signin patterns (e.g. <code>POST /api/v1/auth/admin/login</code>).
+        </p>
+        <p class="body-text" style="font-size:13px">
+          Reads required request body properties (like email/password) from the schema definition and prompts the user in the terminal, masking secret entries using Python's <code>getpass</code>.
+        </p>
+      </div>
+
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="ic ic-g">🔑</div>
+          <h3 style="font-size:15px;font-weight:700">JWT Token Claims & Role Extraction</h3>
+        </div>
+        <p class="body-text" style="font-size:13px">
+          Executes requests and extracts authentication fields dynamically from the API response:
+        </p>
+        <ul style="list-style-type:none;padding-left:10px;font-size:13px;color:#d1d5db;display:flex;flex-direction:column;gap:4px">
+          <li>• Extracts token field (e.g. <code>accessToken</code> or <code>token</code>)</li>
+          <li>• Extracts tenant domain (e.g. <code>tenantDomain</code> or <code>tenant_host</code>)</li>
+        </ul>
+        <p class="body-text" style="font-size:13px">
+          Decodes JWT payloads locally to identify roles (e.g. <code>role</code>, <code>roles</code>, <code>userType</code>) to configure permissions.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 4 — Execution & Deep Thinking Loop -->
+  <div class="slide" id="s4">
+    <div class="b1 blob"></div><div class="b2 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">API Execution</div>
+      <div class="slide-title">LLM API Parameter Selection & Deep Thinking Loop</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:white">📡 Vector Retrieval & Parameter Extraction</h4>
+        <p class="body-text" style="font-size:12.5px">
+          Searches Milvus for candidates. If multiple candidates exist, Gemini selects the best method and path. Extracted arguments (path variables, query parameters, request body schemas) are formatted dynamically using Gemini.
+        </p>
+        <div class="cmd-block" style="font-size:10.5px">
+          Candidate Match: GET /api/v1/purchase/bill-ocr<br>
+          Extracted Query Params: {"page": 1, "limit": 10}<br>
+          Status: Executing HTTP client...
+        </div>
+      </div>
+
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:var(--accent2)">🔄 Multi-API Deep Thinking Loop</h4>
+        <p class="body-text" style="font-size:12.5px">
+          To resolve complex queries requesting specific data (e.g. <code>GET</code> lists):
+        </p>
+        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#d1d5db">
+          <div>1. Gathers up to 5 matching GET API candidate routes.</div>
+          <div>2. Sequentially calls endpoints, feeding parameters.</div>
+          <div>3. Evaluates response precision via Gemini (YES/NO check).</div>
+          <div>4. Saves raw API outputs into Milvus indexed by description.</div>
+          <div>5. Stops when precise data is found, formatting results. If none are found, presents a polite empty-state notice.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 5 — Guards, RBAC & Self-Healing Auth -->
+  <div class="slide" id="s5">
+    <div class="b2 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Security & Resilience</div>
+      <div class="slide-title">Universal RBAC Guards & 401 Self-Healing</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:white">🛡 Hierarchical RBAC & Write Guard</h4>
+        <p class="body-text" style="font-size:12.5px">
+          Before sending requests, Python-layer checks validate permissions against endpoint requirements:
+        </p>
+        <div class="cmd-block" style="text-align:center;font-size:10.5px">
+          superadmin ➔ admin ➔ auditor ➔ staff ➔ customer ➔ user
+        </div>
+        <p class="body-text" style="font-size:12px;color:#9ca3af">
+          Higher-ranking roles inherit capabilities of lower roles. Session write-permission flags guard <code>POST/PUT/PATCH/DELETE</code> modifications.
+        </p>
+      </div>
+
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:var(--accent3)">🔄 401 Self-Healing Auto-Login</h4>
+        <p class="body-text" style="font-size:12.5px">
+          Handles authentication failures seamlessly at runtime:
+        </p>
+        <p class="body-text" style="font-size:12.5px">
+          If an API call returns <code>401 Unauthorized</code>, the executor intercepts the response, triggers a background re-authentication using credentials stored in memory, updates the global session JWT, and retries the original request.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 6 — Semantic Response Cache -->
+  <div class="slide" id="s6">
+    <div class="b1 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Optimization</div>
+      <div class="slide-title">Semantic Response Cache & Conceptual RAG</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:white">🧠 Vector-Based Semantic Cache</h4>
+        <p class="body-text" style="font-size:12.5px">
+          Saves formatted response text inside the Milvus collection <code>kb_response_cache</code>, isolated by tenant ID and user role:
+        </p>
+        <div style="font-size:12px;line-height:1.5;color:#d1d5db;margin-bottom:4px">
+          • Enforces a <b>>= 0.92 cosine similarity</b> match threshold<br>
+          • 15-minute Time-To-Live (TTL) prevents stale reads<br>
+          • Serves cache hits instantly without downstream API calls
+        </div>
+        <span class="badge bg" style="width:fit-content;font-size:11px">⚡ Served from cache</span>
+      </div>
+
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:var(--accent2)">🔄 Cache Streaming & Conceptual RAG</h4>
+        <p class="body-text" style="font-size:12.5px">
+          <b>Simulated Token Streaming</b>: Cache hits split responses to stream token-by-token (0.005s delay), preserving terminal typing effects.
+        </p>
+        <p class="body-text" style="font-size:12.5px">
+          <b>Conceptual RAG Lookup</b>: General/conceptual queries query cache at <b>>= 0.60 similarity</b> and 7-day TTL, adding previous raw responses as system prompt context.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 7 — Write-Through Cache Invalidation -->
+  <div class="slide" id="s7">
+    <div class="b2 blob"></div><div class="b3 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Data Consistency</div>
+      <div class="slide-title">Write-Through Invalidation Engine</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div class="col2">
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:white">⚠️ Stale Cache Prevention</h4>
+        <p class="body-text" style="font-size:12.5px">
+          While caching GET requests accelerates responses, writing or updating records (such as creating inventory items or editing bills) causes cached lists to immediately become stale.
+        </p>
+        <p class="body-text" style="font-size:12.5px">
+          Serving outdated cache lists could lead to incorrect decisions or visual inconsistencies.
+        </p>
+      </div>
+
+      <div class="card glass" style="display:flex;flex-direction:column;gap:10px">
+        <h4 style="font-size:14px;font-weight:700;color:var(--accent3)">⚡ Prefix-Based Eviction</h4>
+        <p class="body-text" style="font-size:12.5px">
+          When a mutating request (<code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>) returns successfully, the invalidator intercepts the path.
+        </p>
+        <p class="body-text" style="font-size:12.5px">
+          It extracts the base route prefix (e.g. <code>/api/v1/product</code> from <code>/api/v1/product/detail/{id}</code>) and deletes all cached vectors in Milvus starting with that prefix. Subsequent GET calls are forced to fetch fresh data.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide 8 — Trainer Loop & Operators Playbook -->
+  <div class="slide" id="s8">
+    <div class="b1 blob"></div><div class="b2 blob"></div>
+    <div class="grid-bg"></div>
+
+    <div style="width:100%">
+      <div class="eyebrow">Playbook</div>
+      <div class="slide-title">CLI Execution & Self-Healing Watcher</div>
+      <div class="glow-line"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%">
+      <div class="flow-step glass">
+        <div class="step-num" style="background:rgba(37,99,235,.2);color:#93c5fd;border:1px solid rgba(37,99,235,.3)">1</div>
+        <div>
+          <h4>Initialize & Vectorize Knowledge Base</h4>
+          <p>Run <code>python cli.py init</code>. Choose from Database connection, Swagger parsing, or Codebase scanner to write representations and sync vectors to Milvus.</p>
+        </div>
+      </div>
+      <div class="flow-step glass">
+        <div class="step-num" style="background:rgba(6,182,212,.2);color:#67e8f9;border:1px solid rgba(6,182,212,.3)">2</div>
+        <div>
+          <h4>Launch Interactive Session</h4>
+          <p>Run <code>python cli.py chat</code>, specify the host tenant domain, input authentication details (credentials are masked), choose permissions, and start chatting.</p>
+        </div>
+      </div>
+      <div class="flow-step glass">
+        <div class="step-num" style="background:rgba(16,185,129,.2);color:#6ee7b7;border:1px solid rgba(16,185,129,.3)">3</div>
+        <div>
+          <h4>Self-Healing Background Trainer Watcher</h4>
+          <p>Unanswered questions are saved to the Postgres <code>unanswered</code> table. A background thread (<code>training/watcher.py</code>) polls the database every 30s. When an administrator answers a question, it automatically embeds and indexes the answer as <code>KNOWLEDGE</code> in Milvus.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation Dots -->
+<div class="nav-dots" id="dotsContainer"></div>
+
+<!-- Slide Buttons -->
+<button class="arrow-btn arrow-prev" id="btnPrev">◀</button>
+<button class="arrow-btn arrow-next" id="btnNext">▶</button>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const counter = document.getElementById('counter');
+  const bar = document.getElementById('progressBar');
+  const dotsContainer = document.getElementById('dotsContainer');
+  let cur = 0;
+
+  // Generate Navigation Dots
+  slides.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = `dot ${i === 0 ? 'active' : ''}`;
+    dot.addEventListener('click', () => go(i));
+    dotsContainer.appendChild(dot);
+  });
+
+  function go(n) {
+    if (n < 0 || n >= slides.length) return;
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('exit');
+    cur = n;
+    slides[cur].classList.add('active');
+    setTimeout(() => {
+      document.querySelectorAll('.slide.exit').forEach(s => s.classList.remove('exit'));
+    }, 500);
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === cur));
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+    bar.style.width = `${((cur + 1) / slides.length) * 100}%`;
+  }
+
+  document.getElementById('btnPrev').addEventListener('click', () => go(cur - 1));
+  document.getElementById('btnNext').addEventListener('click', () => go(cur + 1));
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(cur + 1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   go(cur - 1);
+  });
+
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.changedTouches[0].screenX; });
+  document.addEventListener('touchend',   e => {
+    const dx = e.changedTouches[0].screenX - tx;
+    if (dx < -50) go(cur + 1);
+    if (dx > 50)  go(cur - 1);
+  });
+
+  bar.style.width = `${(1 / slides.length) * 100}%`;
+</script>
+</body>
+</html>
